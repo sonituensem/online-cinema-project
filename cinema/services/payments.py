@@ -163,36 +163,59 @@ def cancel_payment(db: Session, order: Order) -> None:
     ))
 
 
+def lock_event_order(db: Session, metadata: dict) -> Order | None:
+    reference = metadata.get("order_id")
+    if not isinstance(reference, str) or not reference.isascii() or not reference.isdigit() or len(reference) > 19:
+        return None
+    order_id = int(reference)
+    if order_id > 9223372036854775807:
+        return None
+    owner = db.scalar(select(Order.user_id).where(Order.id == order_id))
+    if not owner:
+        return None
+    lock_account(db, owner)
+    return order_by_id(db, order_id, owner, lock=True)
+
+
+def apply_refund_event(db: Session, event: dict, payload: dict) -> None:
+    intent = payload.get("payment_intent")
+    if not intent or not payload.get("refunded"):
+        return
+    query = select(Payment).where(Payment.external_payment_id == intent)
+    payment = db.scalar(query)
+    if payment is not None:
+        lock_account(db, payment.user_id)
+        order = order_by_id(db, payment.order_id, payment.user_id, lock=True)
+    else:
+        metadata = payload.get("metadata") or {}
+        order = lock_event_order(db, metadata)
+        if not order or not order.checkout_prepared_at or metadata.get("checkout_key") != order.checkout_key:
+            return
+        payment = db.scalar(query)
+        if payment is None:
+            if order.status == OrderStatus.PENDING and payload.get("amount_refunded") == order.total_cents:
+                raise HTTPException(503, "The payment is not recorded yet. Retry this event.")
+            return
+
+    if payload.get("amount_refunded") != payment.amount_cents or db.get(StripeEvent, event["id"]):
+        return
+    mark_refunded(db, payment, order)
+    db.add(StripeEvent(id=event["id"], type=event["type"], order_id=order.id))
+    db.commit()
+
+
 def process_stripe_event(db: Session, event: dict) -> None:
     kind = event["type"]
     payload = event["data"]["object"]
     if kind == "charge.refunded":
-        intent = payload.get("payment_intent")
-        if not intent or not payload.get("refunded"):
-            return
-        payment = db.scalar(select(Payment).where(Payment.external_payment_id == intent))
-        if payment is None or payload.get("amount_refunded") != payment.amount_cents:
-            return
-        lock_account(db, payment.user_id)
-        order = order_by_id(db, payment.order_id, payment.user_id, lock=True)
-        if not db.get(StripeEvent, event["id"]):
-            mark_refunded(db, payment, order)
-            db.add(StripeEvent(id=event["id"], type=kind, order_id=order.id))
-            db.commit()
+        apply_refund_event(db, event, payload)
         return
-
     if kind not in COMPLETED | FAILED:
         return
     metadata = payload.get("metadata") or {}
-    reference = metadata.get("order_id")
-    if not isinstance(reference, str) or not reference.isascii() or not reference.isdigit() or len(reference) > 18:
+    order = lock_event_order(db, metadata)
+    if order is None:
         return
-    order_id = int(reference)
-    owner = db.scalar(select(Order.user_id).where(Order.id == order_id))
-    if not owner:
-        return
-    lock_account(db, owner)
-    order = order_by_id(db, order_id, owner, lock=True)
     if db.get(StripeEvent, event["id"]):
         return
     if not order.checkout_prepared_at or metadata.get("checkout_key") != order.checkout_key:

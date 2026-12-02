@@ -125,3 +125,20 @@ def test_checkout_expiry_and_order_cancel(client, checkout_setup, monkeypatch):
     assert webhook(client, event(another, "checkout.session.expired", "evt_expired")).status_code == 204
     assert client.get(f"/orders/{another}", headers=buyer).json()["status"] == "canceled"
     assert client.get("/payments", headers=buyer).json()[0]["status"] == "canceled"
+
+
+def test_refund_delivered_before_checkout_completion_is_retried(client, checkout_setup, monkeypatch):
+    buyer, order_id, path = checkout_setup
+    monkeypatch.setattr("cinema.services.payments.create_checkout", lambda _: CheckoutSession(
+        "cs_early_refund", "https://checkout.stripe.com/test", "open", utcnow() + timedelta(hours=1),
+    ))
+    assert client.post(f"{path}/checkout", headers=buyer).status_code == 200
+    refund = event(
+        order_id, "charge.refunded", "evt_early", object="charge", refunded=True, amount_refunded=1250,
+    )
+    assert webhook(client, refund).status_code == 503
+    assert webhook(client, event(order_id, "checkout.session.completed", "evt_paid")).status_code == 204
+    for _ in range(2):
+        assert webhook(client, refund).status_code == 204
+    assert client.get(path, headers=buyer).json()["status"] == "refunded"
+    assert client.get("/purchases", headers=buyer).json()["total"] == 0

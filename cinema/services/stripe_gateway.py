@@ -29,12 +29,14 @@ def stripe_client() -> stripe.StripeClient:
 
 def create_checkout(order: Order) -> CheckoutSession:
     base = os.getenv("PUBLIC_API_URL", "http://localhost:8000").rstrip("/")
+    reference = {"order_id": str(order.id), "checkout_key": order.checkout_key}
     try:
         session = stripe_client().v1.checkout.sessions.create({
             "mode": "payment",
             "payment_method_types": ["card"],
             "client_reference_id": str(order.id),
-            "metadata": {"order_id": str(order.id), "checkout_key": order.checkout_key},
+            "metadata": reference,
+            "payment_intent_data": {"metadata": reference},
             "success_url": f"{base}/payments/return?order_id={order.id}",
             "cancel_url": f"{base}/payments/return?order_id={order.id}",
             "line_items": [{
