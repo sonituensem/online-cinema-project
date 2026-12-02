@@ -5,8 +5,10 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from cinema import models
+from cinema.models.accounts import Role, User
 from cinema.models.base import Base
 from cinema.models.catalog import Certification, Director, Genre, Movie, Star
+from cinema.services.accounts import PASSWORD_HASH
 from main import app
 
 assert models.__all__
@@ -44,3 +46,16 @@ def client(monkeypatch, tmp_path):
             ])
             db.commit()
         yield client
+
+
+@pytest.fixture
+def user_factory(client):
+    def create(email: str, *, role: str = "user"):
+        password = "Testing-Password123"
+        with Session(app.state.engine) as db, db.begin():
+            db.add(User(email=email, role=Role(role), active=True, password_hash=PASSWORD_HASH.hash(password)))
+        response = client.post("/accounts/login", json={"email": email, "password": password})
+        assert response.status_code == 200
+        return {"Authorization": "Bearer " + response.json()["access_token"]}
+
+    return create
