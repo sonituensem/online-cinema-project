@@ -42,6 +42,16 @@ with closing(connect(os.getenv("CINEMA_DB", "cinema.sqlite3"))) as db, db:
 "@ | poetry run python -
 ```
 
+## Запуск через Docker Compose
+
+Задайте `DOCS_USERNAME` і `DOCS_PASSWORD` за прикладом локального запуску та виконайте команду.
+
+```powershell
+docker compose up --build
+```
+
+Контейнер відкриває API на `http://127.0.0.1:8000` і зберігає SQLite у томі `cinema-data`.
+
 ## Дії API
 
 | Дія | Маршрут | Параметри й результат |
