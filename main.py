@@ -2,7 +2,7 @@ import os
 import sqlite3
 from contextlib import asynccontextmanager, closing
 from decimal import Decimal
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Path, Query, Request
 from pydantic import BaseModel, Field
@@ -55,6 +55,14 @@ CREATE INDEX IF NOT EXISTS movie_genres_by_genre
 ON movie_genres (genre_id, movie_id);
 """
 
+SORT_COLUMNS = {
+    "id": "m.id",
+    "price": "m.price_cents",
+    "year": "m.year",
+    "imdb": "m.imdb",
+    "popularity": "m.votes",
+}
+ORDER_DIRECTIONS = {"asc": "ASC", "desc": "DESC"}
 MOVIE_COLUMNS = "m.id, m.uuid, m.name, m.year, m.imdb, m.price_cents"
 
 def connect(path: str) -> sqlite3.Connection:
@@ -83,6 +91,10 @@ class CatalogQuery(BaseModel):
     page_size: int = Field(20, ge=1, le=100, description="Фільмів на сторінці")
     year: int | None = Field(None, ge=1, le=9999, description="Точний рік випуску")
     imdb_min: float | None = Field(None, ge=0, le=10, description="Мінімальний IMDb")
+    sort: Literal["id", "price", "year", "imdb", "popularity"] = Field(
+        "id", description="Популярність визначається кількістю голосів IMDb",
+    )
+    order: Literal["asc", "desc"] = Field("asc", description="Напрям сортування")
 
 
 class MovieSummary(BaseModel):
@@ -139,9 +151,11 @@ def find_movies(
     total = db.execute(f"SELECT COUNT(*) FROM movies m{where}", params).fetchone()[0]
     params["limit"] = filters.page_size
     params["offset"] = (filters.page - 1) * filters.page_size
+    column = SORT_COLUMNS[filters.sort]
+    direction = ORDER_DIRECTIONS[filters.order]
     rows = db.execute(
         f"SELECT {MOVIE_COLUMNS} FROM movies m{where} "
-        "ORDER BY m.id ASC LIMIT :limit OFFSET :offset",
+        f"ORDER BY {column} {direction}, m.id ASC LIMIT :limit OFFSET :offset",
         params,
     ).fetchall()
     return MoviePage(

@@ -62,3 +62,13 @@ def test_filters_can_be_combined(client):
     body = client.get("/movies", params={"year": 2024, "imdb_min": 8.5}).json()
     assert body["total"] == 1
     assert [movie["id"] for movie in body["items"]] == [3]
+
+
+@pytest.mark.parametrize(
+    ("sort", "order", "expected"),
+    [("price", "asc", [2, 1, 3]), ("year", "desc", [1, 3, 2]),
+     ("imdb", "desc", [3, 1, 2]), ("popularity", "desc", [2, 3, 1])],
+)
+def test_sorting(client, sort, order, expected):
+    body = client.get("/movies", params={"sort": sort, "order": order}).json()
+    assert [movie["id"] for movie in body["items"]] == expected
