@@ -25,6 +25,7 @@ class MovieInput(BaseModel):
     meta_score: float | None = Field(None, ge=0, le=100)
     gross: float | None = Field(None, ge=0, allow_inf_nan=False)
     description: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=20000)]
+    available: bool = True
     price: Decimal = Field(ge=0, max_digits=10, decimal_places=2)
     certification_id: ResourceID
     genre_ids: list[ResourceID] = Field(default_factory=list, max_length=100)

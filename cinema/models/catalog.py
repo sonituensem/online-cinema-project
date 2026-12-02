@@ -9,6 +9,7 @@ from sqlalchemy import (
     Table,
     Text,
     UniqueConstraint,
+    true,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -75,6 +76,7 @@ class Movie(Base):
     gross: Mapped[float | None]
     description: Mapped[str] = mapped_column(Text)
     price_cents: Mapped[int] = mapped_column(ID)
+    available: Mapped[bool] = mapped_column(default=True, server_default=true())
     certification_id: Mapped[int] = mapped_column(ForeignKey("certifications.id"))
     certification: Mapped[Certification] = relationship()
     genres: Mapped[list[Genre]] = relationship(secondary=movie_genres, order_by=Genre.name)

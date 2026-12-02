@@ -29,6 +29,7 @@ class MovieSummary(BaseModel):
 
 
 class MovieDetail(MovieSummary):
+    available: bool
     time: int
     votes: int
     meta_score: float | None

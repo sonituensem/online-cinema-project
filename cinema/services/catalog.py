@@ -23,7 +23,7 @@ def movie_summary(movie: Movie) -> MovieSummary:
 def movie_detail(movie: Movie) -> MovieDetail:
     return MovieDetail(
         **movie_summary(movie).model_dump(),
-        time=movie.time, votes=movie.votes, meta_score=movie.meta_score, gross=movie.gross,
+        available=movie.available, time=movie.time, votes=movie.votes, meta_score=movie.meta_score, gross=movie.gross,
         description=movie.description, certification=movie.certification.name,
         genres=[genre.name for genre in movie.genres],
         stars=[star.name for star in movie.stars],
