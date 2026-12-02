@@ -1,5 +1,5 @@
 from contextlib import closing
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 from fastapi.testclient import TestClient
@@ -40,3 +40,19 @@ def test_catalog_pagination(client):
     assert (body["total"], body["page"], body["page_size"]) == (3, 2, 1)
     empty_page = client.get("/movies", params={"page": 4, "page_size": 1}).json()
     assert (empty_page["items"], empty_page["total"]) == ([], 3)
+
+
+def test_movie_detail(client):
+    response = client.get("/movies/1")
+    assert response.status_code == 200
+    body = response.json()
+    assert UUID(body["uuid"]).int == 1
+    assert body["price"] == "12.50"
+    assert body["description"] == "Mountain team"
+    assert body["certification"] == "PG-13"
+    assert body["genres"] == ["Adventure", "Drama"]
+    assert body["stars"] == ["Зоряна Акторка", "Зоряна Дублерка"]
+    assert client.get("/movies/999").status_code == 404
+    assert client.get("/movies/0").status_code == 422
+    assert client.get("/movies/9223372036854775808").status_code == 422
+    assert client.get("/movies/2").json()["directors"] == ["Moon Director"]

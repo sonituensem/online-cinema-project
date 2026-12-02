@@ -4,7 +4,7 @@ from contextlib import asynccontextmanager, closing
 from decimal import Decimal
 from typing import Annotated
 
-from fastapi import Depends, FastAPI, Query, Request
+from fastapi import Depends, FastAPI, HTTPException, Path, Query, Request
 from pydantic import BaseModel, Field
 
 
@@ -92,11 +92,27 @@ class MovieSummary(BaseModel):
     price: Decimal = Field(description="Ціна з двома знаками після крапки")
 
 
+class MovieDetail(MovieSummary):
+    time: int
+    votes: int
+    meta_score: float | None
+    gross: float | None
+    description: str
+    certification: str
+    genres: list[str]
+    stars: list[str]
+    directors: list[str]
+
+
 class MoviePage(BaseModel):
     items: list[MovieSummary]
     total: int
     page: int
     page_size: int
+
+
+class ErrorResponse(BaseModel):
+    detail: str
 
 
 def movie_values(row: sqlite3.Row) -> dict:
@@ -135,6 +151,7 @@ app = FastAPI(
 )
 Database = Annotated[sqlite3.Connection, Depends(get_db)]
 Filters = Annotated[CatalogQuery, Query()]
+PositiveID = Annotated[int, Path(ge=1, le=9223372036854775807)]
 
 
 @app.get(
@@ -145,3 +162,34 @@ Filters = Annotated[CatalogQuery, Query()]
 )
 def list_movies(db: Database, filters: Filters) -> MoviePage:
     return find_movies(db, filters)
+
+
+@app.get(
+    "/movies/{movie_id}",
+    tags=["Movies"],
+    summary="Переглянути деталі фільму",
+    description="Повертає фільм за ID з описом, сертифікацією та учасниками.",
+    responses={404: {"model": ErrorResponse, "description": "Фільм відсутній"}},
+)
+def get_movie(movie_id: PositiveID, db: Database) -> MovieDetail:
+    row = db.execute(
+        f"SELECT {MOVIE_COLUMNS}, m.time, m.votes, m.meta_score, m.gross, "
+        "m.description, c.name AS certification "
+        "FROM movies m JOIN certifications c ON c.id = m.certification_id "
+        "WHERE m.id = ?",
+        (movie_id,),
+    ).fetchone()
+    if row is None:
+        raise HTTPException(404, "Фільм відсутній")
+    values = movie_values(row)
+    for table, field in (("genres", "genre"), ("stars", "star"), ("directors", "director")):
+        values[table] = [
+            item["name"]
+            for item in db.execute(
+                f"SELECT t.name FROM {table} t "
+                f"JOIN movie_{table} link ON link.{field}_id = t.id "
+                "WHERE link.movie_id = ? ORDER BY t.name, t.id",
+                (movie_id,),
+            )
+        ]
+    return MovieDetail(**values)
