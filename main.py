@@ -144,6 +144,12 @@ class MoviePage(BaseModel):
     page_size: int
 
 
+class GenreSummary(BaseModel):
+    id: int
+    name: str
+    movie_count: int
+
+
 class ErrorResponse(BaseModel):
     detail: str
 
@@ -240,3 +246,18 @@ def get_movie(movie_id: PositiveID, db: Database) -> MovieDetail:
             )
         ]
     return MovieDetail(**values)
+
+
+@app.get(
+    "/genres",
+    tags=["Genres"],
+    summary="Переглянути жанри",
+    description="Повертає кожен жанр і кількість фільмів, зокрема жанри без фільмів.",
+)
+def list_genres(db: Database) -> list[GenreSummary]:
+    rows = db.execute(
+        "SELECT g.id, g.name, COUNT(mg.movie_id) AS movie_count "
+        "FROM genres g LEFT JOIN movie_genres mg ON mg.genre_id = g.id "
+        "GROUP BY g.id, g.name ORDER BY g.name, g.id"
+    )
+    return [GenreSummary(**dict(row)) for row in rows]

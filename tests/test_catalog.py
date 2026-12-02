@@ -93,3 +93,11 @@ def test_search(client, query, expected):
 )
 def test_invalid_query_params(client, params):
     assert client.get("/movies", params=params).status_code == 422
+
+
+def test_genre_counts(client):
+    response = client.get("/genres")
+    assert response.status_code == 200
+    assert [(genre["name"], genre["movie_count"]) for genre in response.json()] == [
+        ("Adventure", 2), ("Comedy", 0), ("Drama", 2),
+    ]
