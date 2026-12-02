@@ -79,7 +79,7 @@ def upgrade():
         batch_op.create_index(batch_op.f('ix_purchases_order_id'), ['order_id'], unique=False)
 
     with op.batch_alter_table('movies', schema=None) as batch_op:
-        batch_op.add_column(sa.Column('available', sa.Boolean(), server_default=sa.text('1'), nullable=False))
+        batch_op.add_column(sa.Column('available', sa.Boolean(), server_default=sa.true(), nullable=False))
 
     # ### end Alembic commands ###
 

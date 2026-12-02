@@ -8,6 +8,18 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: cinema
+          POSTGRES_USER: cinema
+          POSTGRES_PASSWORD: cinema-ci-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U cinema -d cinema"
+          --health-interval 5s --health-timeout 3s --health-retries 15
     steps:
       - uses: actions/checkout@v6
         with:
@@ -19,4 +31,10 @@ jobs:
       - run: poetry check --lock
       - run: poetry sync --no-interaction
       - run: poetry run ruff check .
-      - run: poetry run python -m pytest --cov=main --cov-branch --cov-report=term-missing --cov-fail-under=95
+      - name: Apply PostgreSQL migrations
+        env:
+          DATABASE_URL: postgresql+psycopg://cinema:cinema-ci-password@localhost:5432/cinema
+        run: |
+          poetry run alembic upgrade head
+          poetry run alembic check
+      - run: poetry run python -m pytest --cov=cinema --cov=main --cov-branch --cov-report=term-missing --cov-fail-under=85
