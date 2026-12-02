@@ -1,37 +1,6 @@
-from contextlib import closing
-from uuid import UUID, uuid4
+from uuid import UUID
 
 import pytest
-from fastapi.testclient import TestClient
-
-from main import app, connect
-
-
-@pytest.fixture
-def client(monkeypatch):
-    db_url = f"file:cinema-{uuid4().hex}?mode=memory&cache=shared"
-    monkeypatch.setenv("CINEMA_DB", db_url)
-    monkeypatch.setenv("DOCS_USERNAME", "reviewer")
-    monkeypatch.setenv("DOCS_PASSWORD", "test-password")
-    with TestClient(app) as client:
-        with closing(connect(db_url)) as db, db:
-            db.executescript("""
-                INSERT INTO certifications VALUES (1, 'PG-13');
-                INSERT INTO genres VALUES (1, 'Adventure'), (2, 'Drama'), (3, 'Comedy');
-                INSERT INTO stars VALUES (1, 'Élodie Actor'), (2, 'Élodie Double');
-                INSERT INTO directors VALUES (1, 'Moon Director');
-                INSERT INTO movies VALUES
-                    (1, '00000000-0000-0000-0000-000000000001', 'Sunrise',
-                     2024, 110, 8.3, 210, NULL, NULL, 'Mountain team', 1250, 1),
-                    (2, '00000000-0000-0000-0000-000000000002', 'Second Film',
-                     2020, 90, 7.1, 999, NULL, NULL, 'Forest team', 800, 1),
-                    (3, '00000000-0000-0000-0000-000000000003', 'Third Film',
-                     2024, 115, 8.9, 800, NULL, NULL, 'Team returns', 1250, 1);
-                INSERT INTO movie_genres VALUES (1, 1), (1, 2), (2, 2), (3, 1);
-                INSERT INTO movie_stars VALUES (1, 1), (1, 2);
-                INSERT INTO movie_directors VALUES (2, 1);
-            """)
-        yield client
 
 
 def test_catalog_pagination(client):
