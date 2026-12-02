@@ -81,6 +81,8 @@ def get_db(request: Request):
 class CatalogQuery(BaseModel):
     page: int = Field(1, ge=1, le=1_000_000, description="Номер сторінки від 1")
     page_size: int = Field(20, ge=1, le=100, description="Фільмів на сторінці")
+    year: int | None = Field(None, ge=1, le=9999, description="Точний рік випуску")
+    imdb_min: float | None = Field(None, ge=0, le=10, description="Мінімальний IMDb")
 
 
 class MovieSummary(BaseModel):
@@ -124,12 +126,21 @@ def movie_values(row: sqlite3.Row) -> dict:
 def find_movies(
     db: sqlite3.Connection, filters: CatalogQuery,
 ) -> MoviePage:
+    conditions = []
     params = {}
-    total = db.execute("SELECT COUNT(*) FROM movies m", params).fetchone()[0]
+    if filters.year is not None:
+        conditions.append("m.year = :year")
+        params["year"] = filters.year
+    if filters.imdb_min is not None:
+        conditions.append("m.imdb >= :imdb_min")
+        params["imdb_min"] = filters.imdb_min
+
+    where = " WHERE " + " AND ".join(conditions) if conditions else ""
+    total = db.execute(f"SELECT COUNT(*) FROM movies m{where}", params).fetchone()[0]
     params["limit"] = filters.page_size
     params["offset"] = (filters.page - 1) * filters.page_size
     rows = db.execute(
-        f"SELECT {MOVIE_COLUMNS} FROM movies m "
+        f"SELECT {MOVIE_COLUMNS} FROM movies m{where} "
         "ORDER BY m.id ASC LIMIT :limit OFFSET :offset",
         params,
     ).fetchall()

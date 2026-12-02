@@ -56,3 +56,9 @@ def test_movie_detail(client):
     assert client.get("/movies/0").status_code == 422
     assert client.get("/movies/9223372036854775808").status_code == 422
     assert client.get("/movies/2").json()["directors"] == ["Moon Director"]
+
+
+def test_filters_can_be_combined(client):
+    body = client.get("/movies", params={"year": 2024, "imdb_min": 8.5}).json()
+    assert body["total"] == 1
+    assert [movie["id"] for movie in body["items"]] == [3]
