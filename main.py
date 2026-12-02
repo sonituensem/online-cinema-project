@@ -8,7 +8,7 @@ from fastapi.openapi.docs import get_swagger_ui_html
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 
 from cinema.database import database_url, make_engine
-from cinema.routes import catalog
+from cinema.routes import accounts, catalog, email_pages
 
 
 @asynccontextmanager
@@ -26,6 +26,8 @@ app = FastAPI(
     docs_url=None, redoc_url=None, openapi_url=None,
 )
 app.include_router(catalog.router)
+app.include_router(accounts.router)
+app.include_router(email_pages.router)
 basic_auth = HTTPBasic()
 
 

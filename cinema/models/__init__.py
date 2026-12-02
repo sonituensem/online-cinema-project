@@ -1,3 +1,3 @@
-from cinema.models import catalog
+from cinema.models import accounts, catalog
 
-__all__ = ["catalog"]
+__all__ = ["accounts", "catalog"]

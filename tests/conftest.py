@@ -14,6 +14,7 @@ assert models.__all__
 
 @pytest.fixture
 def client(monkeypatch, tmp_path):
+    monkeypatch.setenv('JWT_SECRET', 'test-key-for-this-suite-only-at-least-32-bytes')
     monkeypatch.setenv("DATABASE_URL", f"sqlite:///{(tmp_path / 'test.sqlite3').as_posix()}")
     monkeypatch.setenv("DOCS_USERNAME", "reviewer")
     monkeypatch.setenv("DOCS_PASSWORD", "test-password")
