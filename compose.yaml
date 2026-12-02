@@ -1,0 +1,13 @@
+services:
+  api:
+    build: .
+    ports:
+      - '127.0.0.1:8000:8000'
+    environment:
+      DOCS_USERNAME: "${DOCS_USERNAME:-}"
+      DOCS_PASSWORD: "${DOCS_PASSWORD:-}"
+    volumes:
+      - cinema-data:/data
+
+volumes:
+  cinema-data:
