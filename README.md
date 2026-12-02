@@ -1,10 +1,10 @@
 # Online Cinema
 
-FastAPI-каталог фільмів із SQLite. Каталог і жанри доступні публічно. Swagger UI та схема OpenAPI вимагають HTTP Basic.
+A FastAPI movie catalog backed by SQLite. The catalog and genres are public. Swagger UI and the OpenAPI schema require HTTP Basic authentication.
 
-## Локальний запуск
+## Run locally
 
-Потрібні Python 3.11+ і Poetry 2. У PowerShell виконайте такі команди.
+You need Python 3.11 or later and Poetry 2. Run these commands in PowerShell.
 
 ```powershell
 poetry install
@@ -13,9 +13,9 @@ $env:DOCS_PASSWORD = Read-Host "Swagger password" -MaskInput
 poetry run uvicorn main:app --reload
 ```
 
-API працює на `http://127.0.0.1:8000`. Відкрийте `http://127.0.0.1:8000/docs` і введіть задані облікові дані. Схема OpenAPI 3 доступна на `/openapi.json`. Якщо будь-яка зі змінних авторизації порожня, документація повертає `401`.
+The API runs at `http://127.0.0.1:8000`. Open `http://127.0.0.1:8000/docs` and enter the credentials you configured. The OpenAPI 3 schema is available at `/openapi.json`. Both documentation endpoints return `401` if either credential is missing.
 
-Під час запуску застосунок створює відсутні таблиці в `cinema.sqlite3`. Налаштування `CINEMA_DB` задає інший шлях. Нова база порожня. Для демонстрації запустіть блок у корені репозиторію до або після запуску сервера.
+On startup, the application creates any missing tables in `cinema.sqlite3`. Set `CINEMA_DB` to use a different path. A new database starts empty. To add a sample movie, run this block from the repository root before or after starting the server.
 
 ```powershell
 @"
@@ -42,29 +42,39 @@ with closing(connect(os.getenv("CINEMA_DB", "cinema.sqlite3"))) as db, db:
 "@ | poetry run python -
 ```
 
-## Дії API
+## Run with Docker Compose
 
-| Дія | Маршрут | Параметри й результат |
+Set `DOCS_USERNAME` and `DOCS_PASSWORD` as shown in the local setup, then run the following command.
+
+```powershell
+docker compose up --build
+```
+
+The container serves the API at `http://127.0.0.1:8000` and stores the SQLite database in the `cinema-data` volume.
+
+## API operations
+
+| Operation | Route | Parameters and response |
 | --- | --- | --- |
-| Каталог із пагінацією | `GET /movies` | `page` від 1 до 1 000 000, типово `1`. `page_size` від 1 до 100, типово `20`. |
-| Деталі фільму | `GET /movies/{movie_id}` | Додатний ID фільму. Повертає опис, тривалість, рейтинг, сертифікацію, жанри, акторів і режисерів. |
-| Фільтрація | `GET /movies` | `year` від 1 до 9999 задає точний рік. `imdb_min` від 0 до 10 задає нижню межу рейтингу включно. |
-| Сортування | `GET /movies` | `sort` приймає `id`, `price`, `year`, `imdb` або `popularity`. `order` приймає `asc` або `desc`. Типово `id asc`. Популярність береться з кількості голосів IMDb. За однакових значень порядок визначає ID за зростанням. |
-| Пошук | `GET /movies` | `q` від 1 до 100 символів. Пошук за фрагментом назви, опису, імені актора або режисера без урахування регістру. Пробіли з обох країв ігноруються. |
-| Жанри й кількість фільмів | `GET /genres` | Повертає `id`, `name` і `movie_count` для кожного жанру, включно з порожніми. |
-| Фільми жанру | `GET /genres/{genre_id}/movies` | Додатний ID жанру та будь-які параметри каталогу. |
+| Browse the catalog | `GET /movies` | `page` ranges from 1 to 1,000,000 and defaults to `1`. `page_size` ranges from 1 to 100 and defaults to `20`. |
+| View movie details | `GET /movies/{movie_id}` | Pass a positive movie ID. Returns the description, runtime, IMDb rating, certification, genres, cast, and directors. |
+| Filter movies | `GET /movies` | `year` ranges from 1 to 9999 and matches the exact release year. `imdb_min` ranges from 0 to 10 and sets an inclusive minimum IMDb rating. |
+| Sort movies | `GET /movies` | Set `sort` to `id`, `price`, `year`, `imdb`, or `popularity` and `order` to `asc` or `desc`. The default is `id asc`. Popularity uses the IMDb vote count. Ties resolve by ascending movie ID. |
+| Search movies | `GET /movies` | `q` accepts 1 to 100 characters and must contain at least one non-whitespace character. It matches part of a title, description, actor name, or director name regardless of case. Leading and trailing whitespace is ignored. |
+| List genres and movie counts | `GET /genres` | Returns `id`, `name`, and `movie_count` for every genre, including genres with no movies. |
+| Browse movies by genre | `GET /genres/{genre_id}/movies` | Pass a positive genre ID and any catalog query parameters. |
 
-Пошук, фільтрацію, сортування та пагінацію можна поєднувати в одному запиті. Наприклад, `GET /movies?year=2024&imdb_min=8&q=team&sort=imdb&order=desc&page=1&page_size=10`.
+You can combine search, filters, sorting, and pagination in one request. For example, `GET /movies?year=2024&imdb_min=8&q=team&sort=imdb&order=desc&page=1&page_size=10`.
 
-Списки фільмів повертають `items`, `total`, `page` і `page_size`. `total` рахується за всіма застосованими умовами до пагінації. Якщо сторінка порожня, `items` дорівнює `[]`. `price` передається як десятковий рядок, наприклад `"12.50"`.
+Movie lists return `items`, `total`, `page`, and `page_size`. `total` is the number of matching movies before pagination. An empty page returns `items: []`. The API returns `price` as a decimal string such as `"12.50"`.
 
-Кожен успішний запит повертає `200`. Якщо фільм або жанр не знайдено, API повертає `404`. Некоректні параметри дають `422`.
+Successful requests return `200`. If a requested movie or genre does not exist, the API returns `404`. Invalid parameters return `422`.
 
-## Автоматичні перевірки
+## Automated checks
 
 ```powershell
 poetry run ruff check .
 poetry run python -m pytest --cov=main --cov-branch --cov-report=term-missing --cov-fail-under=95
 ```
 
-Тести запускають застосунок із базою SQLite в пам’яті. Вони перевіряють усі сім функцій каталогу, невалідні параметри та доступ до Swagger і OpenAPI. `pytest-cov` показує покриття рядків і гілок.
+Tests run the application against an in-memory SQLite database. They cover all seven catalog features, invalid parameters, and access to Swagger UI and OpenAPI. `pytest-cov` reports line and branch coverage.

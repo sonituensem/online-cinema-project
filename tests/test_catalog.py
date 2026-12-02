@@ -18,7 +18,7 @@ def client(monkeypatch):
             db.executescript("""
                 INSERT INTO certifications VALUES (1, 'PG-13');
                 INSERT INTO genres VALUES (1, 'Adventure'), (2, 'Drama'), (3, 'Comedy');
-                INSERT INTO stars VALUES (1, 'Зоряна Акторка'), (2, 'Зоряна Дублерка');
+                INSERT INTO stars VALUES (1, 'Élodie Actor'), (2, 'Élodie Double');
                 INSERT INTO directors VALUES (1, 'Moon Director');
                 INSERT INTO movies VALUES
                     (1, '00000000-0000-0000-0000-000000000001', 'Sunrise',
@@ -53,7 +53,7 @@ def test_movie_detail(client):
     assert body["description"] == "Mountain team"
     assert body["certification"] == "PG-13"
     assert body["genres"] == ["Adventure", "Drama"]
-    assert body["stars"] == ["Зоряна Акторка", "Зоряна Дублерка"]
+    assert body["stars"] == ["Élodie Actor", "Élodie Double"]
     assert client.get("/movies/999").status_code == 404
     assert client.get("/movies/0").status_code == 422
     assert client.get("/movies/9223372036854775808").status_code == 422
@@ -78,7 +78,7 @@ def test_sorting(client, sort, order, expected):
 
 @pytest.mark.parametrize(
     ("query", "expected"),
-    [("SUNRISE", [1]), ("mountain", [1]), (" ЗОРЯНА ", [1]),
+    [("SUNRISE", [1]), ("mountain", [1]), (" ÉLODIE ", [1]),
      ("Moon", [2]), ("%", []), ("_", []), ("unknown", [])],
 )
 def test_search(client, query, expected):

@@ -104,18 +104,18 @@ def get_db(request: Request):
 
 
 class CatalogQuery(BaseModel):
-    page: int = Field(1, ge=1, le=1_000_000, description="Номер сторінки від 1")
-    page_size: int = Field(20, ge=1, le=100, description="Фільмів на сторінці")
-    year: int | None = Field(None, ge=1, le=9999, description="Точний рік випуску")
-    imdb_min: float | None = Field(None, ge=0, le=10, description="Мінімальний IMDb")
+    page: int = Field(1, ge=1, le=1_000_000, description="Page number, starting at 1")
+    page_size: int = Field(20, ge=1, le=100, description="Number of movies per page")
+    year: int | None = Field(None, ge=1, le=9999, description="Exact release year")
+    imdb_min: float | None = Field(None, ge=0, le=10, description="Minimum IMDb rating, inclusive")
     q: str | None = Field(
         None, min_length=1, max_length=100, pattern=r"\S",
-        description="Фрагмент назви, опису, імені актора або режисера",
+        description="Part of a title, description, actor name, or director name",
     )
     sort: Literal["id", "price", "year", "imdb", "popularity"] = Field(
-        "id", description="Популярність визначається кількістю голосів IMDb",
+        "id", description="Sort field. Popularity uses the IMDb vote count.",
     )
-    order: Literal["asc", "desc"] = Field("asc", description="Напрям сортування")
+    order: Literal["asc", "desc"] = Field("asc", description="Sort direction")
 
 
 class MovieSummary(BaseModel):
@@ -124,7 +124,7 @@ class MovieSummary(BaseModel):
     name: str
     year: int
     imdb: float
-    price: Decimal = Field(description="Ціна з двома знаками після крапки")
+    price: Decimal = Field(description="Price with two decimal places")
 
 
 class MovieDetail(MovieSummary):
@@ -218,8 +218,8 @@ PositiveID = Annotated[int, Path(ge=1, le=9223372036854775807)]
 @app.get(
     "/movies",
     tags=["Movies"],
-    summary="Переглянути каталог",
-    description="Повертає сторінку каталогу. Пошук, фільтри та сортування сумісні.",
+    summary="Browse the movie catalog",
+    description="Returns a page of movies. You can combine search, filters, and sorting.",
 )
 def list_movies(db: Database, filters: Filters) -> MoviePage:
     return find_movies(db, filters)
@@ -228,9 +228,9 @@ def list_movies(db: Database, filters: Filters) -> MoviePage:
 @app.get(
     "/movies/{movie_id}",
     tags=["Movies"],
-    summary="Переглянути деталі фільму",
-    description="Повертає фільм за ID з описом, сертифікацією та учасниками.",
-    responses={404: {"model": ErrorResponse, "description": "Фільм відсутній"}},
+    summary="View movie details",
+    description="Returns a movie by ID with its description, certification, cast, and directors.",
+    responses={404: {"model": ErrorResponse, "description": "Movie not found"}},
 )
 def get_movie(movie_id: PositiveID, db: Database) -> MovieDetail:
     row = db.execute(
@@ -241,7 +241,7 @@ def get_movie(movie_id: PositiveID, db: Database) -> MovieDetail:
         (movie_id,),
     ).fetchone()
     if row is None:
-        raise HTTPException(404, "Фільм відсутній")
+        raise HTTPException(404, "Movie not found")
     values = movie_values(row)
     for table, field in (("genres", "genre"), ("stars", "star"), ("directors", "director")):
         values[table] = [
@@ -259,8 +259,8 @@ def get_movie(movie_id: PositiveID, db: Database) -> MovieDetail:
 @app.get(
     "/genres",
     tags=["Genres"],
-    summary="Переглянути жанри",
-    description="Повертає кожен жанр і кількість фільмів, зокрема жанри без фільмів.",
+    summary="List genres",
+    description="Returns all genres and their movie counts, including genres with no movies.",
 )
 def list_genres(db: Database) -> list[GenreSummary]:
     rows = db.execute(
@@ -274,13 +274,13 @@ def list_genres(db: Database) -> list[GenreSummary]:
 @app.get(
     "/genres/{genre_id}/movies",
     tags=["Genres"],
-    summary="Переглянути фільми жанру",
-    description="Повертає сторінку фільмів жанру з параметрами каталогу.",
-    responses={404: {"model": ErrorResponse, "description": "Жанр відсутній"}},
+    summary="Browse movies by genre",
+    description="Returns a page of movies in the selected genre. Accepts the catalog query parameters.",
+    responses={404: {"model": ErrorResponse, "description": "Genre not found"}},
 )
 def list_genre_movies(genre_id: PositiveID, db: Database, filters: Filters) -> MoviePage:
     if db.execute("SELECT 1 FROM genres WHERE id = ?", (genre_id,)).fetchone() is None:
-        raise HTTPException(404, "Жанр відсутній")
+        raise HTTPException(404, "Genre not found")
     return find_movies(db, filters, genre_id)
 
 
@@ -294,7 +294,7 @@ def require_docs_auth(credentials: Annotated[HTTPBasicCredentials, Depends(basic
     valid_password = compare_digest(credentials.password.encode(), password.encode())
     if not (username and password and valid_username and valid_password):
         raise HTTPException(
-            401, "Потрібна авторизація", headers={"WWW-Authenticate": "Basic"},
+            401, "Authentication required", headers={"WWW-Authenticate": "Basic"},
         )
 
 
