@@ -72,3 +72,24 @@ def test_filters_can_be_combined(client):
 def test_sorting(client, sort, order, expected):
     body = client.get("/movies", params={"sort": sort, "order": order}).json()
     assert [movie["id"] for movie in body["items"]] == expected
+
+
+@pytest.mark.parametrize(
+    ("query", "expected"),
+    [("SUNRISE", [1]), ("mountain", [1]), (" ЗОРЯНА ", [1]),
+     ("Moon", [2]), ("%", []), ("_", []), ("unknown", [])],
+)
+def test_search(client, query, expected):
+    response = client.get("/movies", params={"q": query})
+    assert response.status_code == 200
+    body = response.json()
+    assert body["total"] == len(expected)
+    assert [movie["id"] for movie in body["items"]] == expected
+
+
+@pytest.mark.parametrize(
+    "params", [{"imdb_min": 11}, {"year": 0}, {"page": 0}, {"page_size": 101},
+               {"sort": "name"}, {"order": "up"}, {"q": ""}, {"q": "   "}],
+)
+def test_invalid_query_params(client, params):
+    assert client.get("/movies", params=params).status_code == 422

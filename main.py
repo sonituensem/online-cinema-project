@@ -64,11 +64,26 @@ SORT_COLUMNS = {
 }
 ORDER_DIRECTIONS = {"asc": "ASC", "desc": "DESC"}
 MOVIE_COLUMNS = "m.id, m.uuid, m.name, m.year, m.imdb, m.price_cents"
+SEARCH_SQL = """
+(
+    instr(casefold(m.name), :q) > 0
+    OR instr(casefold(m.description), :q) > 0
+    OR EXISTS (
+        SELECT 1 FROM movie_stars ms JOIN stars s ON s.id = ms.star_id
+        WHERE ms.movie_id = m.id AND instr(casefold(s.name), :q) > 0
+    )
+    OR EXISTS (
+        SELECT 1 FROM movie_directors md JOIN directors d ON d.id = md.director_id
+        WHERE md.movie_id = m.id AND instr(casefold(d.name), :q) > 0
+    )
+)
+"""
 
 def connect(path: str) -> sqlite3.Connection:
     db = sqlite3.connect(path, uri=True, check_same_thread=False)
     db.row_factory = sqlite3.Row
     db.execute("PRAGMA foreign_keys = ON")
+    db.create_function("casefold", 1, str.casefold, deterministic=True)
     return db
 
 
@@ -91,6 +106,10 @@ class CatalogQuery(BaseModel):
     page_size: int = Field(20, ge=1, le=100, description="Фільмів на сторінці")
     year: int | None = Field(None, ge=1, le=9999, description="Точний рік випуску")
     imdb_min: float | None = Field(None, ge=0, le=10, description="Мінімальний IMDb")
+    q: str | None = Field(
+        None, min_length=1, max_length=100, pattern=r"\S",
+        description="Фрагмент назви, опису, імені актора або режисера",
+    )
     sort: Literal["id", "price", "year", "imdb", "popularity"] = Field(
         "id", description="Популярність визначається кількістю голосів IMDb",
     )
@@ -146,6 +165,9 @@ def find_movies(
     if filters.imdb_min is not None:
         conditions.append("m.imdb >= :imdb_min")
         params["imdb_min"] = filters.imdb_min
+    if filters.q is not None:
+        conditions.append(SEARCH_SQL)
+        params["q"] = filters.q.strip().casefold()
 
     where = " WHERE " + " AND ".join(conditions) if conditions else ""
     total = db.execute(f"SELECT COUNT(*) FROM movies m{where}", params).fetchone()[0]
@@ -183,7 +205,7 @@ PositiveID = Annotated[int, Path(ge=1, le=9223372036854775807)]
     "/movies",
     tags=["Movies"],
     summary="Переглянути каталог",
-    description="Повертає сторінку каталогу.",
+    description="Повертає сторінку каталогу. Пошук, фільтри та сортування сумісні.",
 )
 def list_movies(db: Database, filters: Filters) -> MoviePage:
     return find_movies(db, filters)
