@@ -11,6 +11,8 @@ from main import app, connect
 def client(monkeypatch):
     db_url = f"file:cinema-{uuid4().hex}?mode=memory&cache=shared"
     monkeypatch.setenv("CINEMA_DB", db_url)
+    monkeypatch.setenv("DOCS_USERNAME", "reviewer")
+    monkeypatch.setenv("DOCS_PASSWORD", "test-password")
     with TestClient(app) as client:
         with closing(connect(db_url)) as db, db:
             db.executescript("""
@@ -116,3 +118,18 @@ def test_genre_movies(client):
     empty = client.get("/genres/3/movies").json()
     assert (empty["items"], empty["total"]) == ([], 0)
     assert client.get("/genres/999/movies").status_code == 404
+
+
+def test_swagger_and_openapi_require_authentication(client, monkeypatch):
+    for path in ("/docs", "/openapi.json"):
+        assert client.get(path).status_code == 401
+        assert client.get(path, auth=("reviewer", "wrong")).status_code == 401
+    auth = ("reviewer", "test-password")
+    assert "SwaggerUIBundle" in client.get("/docs", auth=auth).text
+    schema = client.get("/openapi.json", auth=auth).json()
+    assert schema["openapi"].startswith("3.")
+    assert set(schema["paths"]) == {
+        "/movies", "/movies/{movie_id}", "/genres", "/genres/{genre_id}/movies",
+    }
+    monkeypatch.delenv("DOCS_PASSWORD")
+    assert client.get("/docs", auth=auth).status_code == 401

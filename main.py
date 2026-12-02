@@ -2,9 +2,12 @@ import os
 import sqlite3
 from contextlib import asynccontextmanager, closing
 from decimal import Decimal
+from secrets import compare_digest
 from typing import Annotated, Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Path, Query, Request
+from fastapi.openapi.docs import get_swagger_ui_html
+from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from pydantic import BaseModel, Field
 
 
@@ -280,3 +283,27 @@ def list_genre_movies(genre_id: PositiveID, db: Database, filters: Filters) -> M
     if db.execute("SELECT 1 FROM genres WHERE id = ?", (genre_id,)).fetchone() is None:
         raise HTTPException(404, "Жанр відсутній")
     return find_movies(db, filters, genre_id)
+
+
+basic_auth = HTTPBasic()
+
+
+def require_docs_auth(credentials: Annotated[HTTPBasicCredentials, Depends(basic_auth)]):
+    username = os.getenv("DOCS_USERNAME", "")
+    password = os.getenv("DOCS_PASSWORD", "")
+    valid_username = compare_digest(credentials.username.encode(), username.encode())
+    valid_password = compare_digest(credentials.password.encode(), password.encode())
+    if not (username and password and valid_username and valid_password):
+        raise HTTPException(
+            401, "Потрібна авторизація", headers={"WWW-Authenticate": "Basic"},
+        )
+
+
+@app.get("/docs", include_in_schema=False, dependencies=[Depends(require_docs_auth)])
+def swagger_docs():
+    return get_swagger_ui_html(openapi_url="/openapi.json", title="Online Cinema API")
+
+
+@app.get("/openapi.json", include_in_schema=False, dependencies=[Depends(require_docs_auth)])
+def openapi_schema():
+    return app.openapi()
