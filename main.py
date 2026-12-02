@@ -161,10 +161,16 @@ def movie_values(row: sqlite3.Row) -> dict:
 
 
 def find_movies(
-    db: sqlite3.Connection, filters: CatalogQuery,
+    db: sqlite3.Connection, filters: CatalogQuery, genre_id: int | None = None,
 ) -> MoviePage:
     conditions = []
     params = {}
+    if genre_id is not None:
+        conditions.append(
+            "EXISTS (SELECT 1 FROM movie_genres mg "
+            "WHERE mg.movie_id = m.id AND mg.genre_id = :genre_id)"
+        )
+        params["genre_id"] = genre_id
     if filters.year is not None:
         conditions.append("m.year = :year")
         params["year"] = filters.year
@@ -261,3 +267,16 @@ def list_genres(db: Database) -> list[GenreSummary]:
         "GROUP BY g.id, g.name ORDER BY g.name, g.id"
     )
     return [GenreSummary(**dict(row)) for row in rows]
+
+
+@app.get(
+    "/genres/{genre_id}/movies",
+    tags=["Genres"],
+    summary="Переглянути фільми жанру",
+    description="Повертає сторінку фільмів жанру з параметрами каталогу.",
+    responses={404: {"model": ErrorResponse, "description": "Жанр відсутній"}},
+)
+def list_genre_movies(genre_id: PositiveID, db: Database, filters: Filters) -> MoviePage:
+    if db.execute("SELECT 1 FROM genres WHERE id = ?", (genre_id,)).fetchone() is None:
+        raise HTTPException(404, "Жанр відсутній")
+    return find_movies(db, filters, genre_id)

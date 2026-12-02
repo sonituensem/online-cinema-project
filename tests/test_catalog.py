@@ -101,3 +101,18 @@ def test_genre_counts(client):
     assert [(genre["name"], genre["movie_count"]) for genre in response.json()] == [
         ("Adventure", 2), ("Comedy", 0), ("Drama", 2),
     ]
+
+
+def test_genre_movies(client):
+    response = client.get(
+        "/genres/1/movies",
+        params={"q": "team", "year": 2024, "imdb_min": 8, "sort": "imdb",
+                "order": "desc", "page_size": 1},
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["total"] == 2
+    assert [movie["id"] for movie in body["items"]] == [3]
+    empty = client.get("/genres/3/movies").json()
+    assert (empty["items"], empty["total"]) == ([], 0)
+    assert client.get("/genres/999/movies").status_code == 404
