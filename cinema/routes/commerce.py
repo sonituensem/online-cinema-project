@@ -21,6 +21,7 @@ from cinema.services.commerce import (
     order_details,
     owned_movies,
 )
+from cinema.services.payments import cancel_payment, cancel_remote_checkout
 
 router = APIRouter(tags=["Cart and orders"])
 
@@ -105,7 +106,11 @@ def cancel_order(order_id: PositiveID, user: CurrentUser, db: Database) -> Order
     order = order_by_id(db, order_id, user.id, lock=True)
     if order.status != OrderStatus.PENDING:
         raise HTTPException(409, "Only pending orders can be canceled")
-    order.status = OrderStatus.CANCELED
+    cancel_remote_checkout(order)
+    if order.checkout_session_id:
+        cancel_payment(db, order)
+    else:
+        order.status = OrderStatus.CANCELED
     db.commit()
     return order_details(order)
 

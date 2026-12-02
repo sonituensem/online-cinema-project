@@ -15,6 +15,7 @@ from cinema.routes import (
     email_pages,
     interactions,
     moderation,
+    payments,
 )
 
 
@@ -38,6 +39,7 @@ app.include_router(email_pages.router)
 app.include_router(interactions.router)
 app.include_router(moderation.router)
 app.include_router(commerce.router)
+app.include_router(payments.router)
 basic_auth = HTTPBasic()
 
 
