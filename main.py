@@ -6,8 +6,9 @@ from typing import Annotated
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.openapi.docs import get_swagger_ui_html
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
+from sqlalchemy import literal, select
 
-from cinema.database import database_url, make_engine
+from cinema.database import Database, database_url, make_engine
 from cinema.routes import (
     accounts,
     catalog,
@@ -62,3 +63,9 @@ def swagger_docs(request: Request):
 @app.get("/openapi.json", include_in_schema=False, dependencies=[Depends(require_docs_auth)])
 def openapi_schema():
     return app.openapi()
+
+
+@app.get("/health", include_in_schema=False)
+def health(db: Database) -> dict[str, str]:
+    db.scalar(select(literal(1)))
+    return {"status": "ok"}

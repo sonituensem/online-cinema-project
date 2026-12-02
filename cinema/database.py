@@ -4,11 +4,20 @@ from typing import Annotated
 
 from fastapi import Depends, Request
 from sqlalchemy import Engine, create_engine, event
+from sqlalchemy.engine import URL
 from sqlalchemy.orm import Session
 
 
 def database_url() -> str:
-    return os.getenv("DATABASE_URL") or "sqlite:///" + os.getenv("CINEMA_DB", "cinema.sqlite3")
+    if url := os.getenv("DATABASE_URL"):
+        return url
+    if host := os.getenv("POSTGRES_HOST"):
+        return URL.create(
+            "postgresql+psycopg", username=os.getenv("POSTGRES_USER", "cinema"),
+            password=os.getenv("POSTGRES_PASSWORD"), host=host,
+            port=int(os.getenv("POSTGRES_PORT", "5432")), database=os.getenv("POSTGRES_DB", "cinema"),
+        ).render_as_string(hide_password=False)
+    return "sqlite:///" + os.getenv("CINEMA_DB", "cinema.sqlite3")
 
 
 def make_engine(url: str) -> Engine:

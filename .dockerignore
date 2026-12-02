@@ -1,5 +1,13 @@
 *
 !Dockerfile
+!Dockerfile.minio
 !pyproject.toml
 !poetry.lock
 !main.py
+!alembic.ini
+!cinema/
+!cinema/**
+!migrations/
+!migrations/**
+**/__pycache__/
+**/*.pyc
