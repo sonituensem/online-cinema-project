@@ -10,7 +10,6 @@ from fastapi.openapi.docs import get_swagger_ui_html
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from pydantic import BaseModel, Field
 
-
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS certifications (
     id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE
